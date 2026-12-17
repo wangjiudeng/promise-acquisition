@@ -165,6 +165,28 @@ async function main() {
   ok('信号汇总', summary.data?.total === 3 && summary.data?.valid === 2, JSON.stringify(summary.data).slice(0, 200));
   ok('不够 3 条不许放大', summary.data?.amplify === false);
 
+  console.log(`\n[8/8] 线索台账`);
+  const lead = await call('POST', '/leads', {
+    scriptId: list[0].id,
+    question: '滨湖那套 89 平的税费大概多少',
+    stage: '留资',
+    source: '抖音',
+  });
+  ok('线索能记', lead.status === 201 && Boolean(lead.data?.id));
+
+  const badLead = await call('POST', '/leads', { question: '有' });
+  ok('太短的原话被拦', badLead.status === 400);
+
+  const moved = await call('PATCH', `/leads/${lead.data.id}`, { stage: '带看' });
+  ok('阶段能推进', moved.data?.stage === '带看');
+
+  const leadSummary = await call('GET', '/leads/summary');
+  ok('台账汇总有漏斗', leadSummary.data?.byStage?.['带看'] >= 1, JSON.stringify(leadSummary.data?.byStage));
+  ok('按脚本归因', (leadSummary.data?.byScript ?? []).some((r) => r.scriptId === list[0].id));
+
+  const removed = await call('DELETE', `/leads/${lead.data.id}`);
+  ok('线索能删', removed.data?.ok === true);
+
   console.log(`\n结果：${pass} 通过，${fail} 失败\n`);
   process.exit(fail === 0 ? 0 : 1);
 }

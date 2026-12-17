@@ -6,14 +6,16 @@ import { PromiseView } from './views/PromiseView';
 import { ScriptsView } from './views/ScriptsView';
 import { VideosView } from './views/VideosView';
 import { SignalsView } from './views/SignalsView';
+import { LeadsView } from './views/LeadsView';
 
-type Tab = 'promise' | 'scripts' | 'videos' | 'signals';
+type Tab = 'promise' | 'scripts' | 'videos' | 'signals' | 'leads';
 
 const TABS: { key: Tab; label: string }[] = [
   { key: 'promise', label: '承诺' },
   { key: 'scripts', label: '脚本' },
   { key: 'videos', label: '出片' },
   { key: 'signals', label: '信号' },
+  { key: 'leads', label: '线索' },
 ];
 
 export function App() {
@@ -296,6 +298,7 @@ export function App() {
           ) : null}
 
           {diag && tab === 'signals' ? <SignalsView scripts={diag.scripts} /> : null}
+          {diag && tab === 'leads' ? <LeadsView scripts={diag.scripts} /> : null}
         </div>
       </main>
     </div>

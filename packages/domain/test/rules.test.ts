@@ -3,6 +3,7 @@ import { judgeGate, scorePromise, validatePromise } from '../src/rules';
 import { classifySignal, summarizeSignals } from '../src/signals';
 import { assertAllPacksValid, listPacks, validatePack, getPack } from '../src/pack';
 import { maskSensitive } from '../src/mask';
+import { summarizeLeads, nextStage } from '../src/leads';
 import type { PromiseCard, SignalItem } from '../src/types';
 
 const GOOD: PromiseCard = {
@@ -146,5 +147,42 @@ describe('房产中介包', () => {
       expect(risk.fear.length).toBeGreaterThanOrEqual(20);
       expect(risk.worst.length).toBeGreaterThanOrEqual(20);
     }
+  });
+});
+
+describe('线索台账', () => {
+  const lead = (stage: any, id = 'ld1', scriptId = 'sc1') => ({
+    id: id + stage,
+    scriptId,
+    question: '滨湖那套 89 平税费多少',
+    stage,
+    createdAt: '',
+    updatedAt: '',
+  });
+
+  it('漏斗按阶段计数，转化率按上一格算', () => {
+    const s = summarizeLeads([
+      lead('咨询', 'a'),
+      lead('咨询', 'b'),
+      lead('留资', 'c'),
+      lead('带看', 'd'),
+      lead('成交', 'e'),
+    ]);
+    expect(s.total).toBe(5);
+    expect(s.byStage['咨询']).toBe(2);
+    expect(s.contactRate).toBe(60); // 3/5
+    expect(s.visitRate).toBe(67); // 2/3
+    expect(s.dealRate).toBe(50); // 1/2
+    expect(s.byScript[0]).toMatchObject({ scriptId: 'sc1', total: 5, visits: 2, deals: 1 });
+  });
+
+  it('有人问但没人约，提示指向约看话术', () => {
+    const s = summarizeLeads([lead('留资', 'a'), lead('留资', 'b'), lead('加微', 'c')]);
+    expect(s.advice).toContain('约');
+  });
+
+  it('推进一格不会越过成交', () => {
+    expect(nextStage('咨询')).toBe('留资');
+    expect(nextStage('成交')).toBe('成交');
   });
 });

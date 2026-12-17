@@ -167,6 +167,29 @@ export interface SignalSummary {
   items?: SignalItem[];
 }
 
+export type LeadStage = '咨询' | '留资' | '加微' | '带看' | '成交' | '流失';
+
+export interface Lead {
+  id: string;
+  scriptId?: string;
+  question: string;
+  stage: LeadStage;
+  source?: string;
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LeadSummary {
+  total: number;
+  byStage: Record<LeadStage, number>;
+  contactRate: number;
+  visitRate: number;
+  dealRate: number;
+  byScript: Array<{ scriptId: string; total: number; visits: number; deals: number }>;
+  advice: string;
+}
+
 export interface Diagnosis {
   id: string;
   packId: string;
@@ -297,6 +320,23 @@ export const api = {
 
   signal: (input: { scriptId: string; text: string; platform?: string }) =>
     req<SignalItem>('/signals', { method: 'POST', body: JSON.stringify(input) }),
+
+  leads: () => req<Lead[]>('/leads'),
+
+  leadsSummary: () => req<LeadSummary>('/leads/summary'),
+
+  createLead: (input: {
+    scriptId?: string;
+    question: string;
+    stage?: LeadStage;
+    source?: string;
+    note?: string;
+  }) => req<Lead>('/leads', { method: 'POST', body: JSON.stringify(input) }),
+
+  updateLead: (id: string, patch: { stage?: LeadStage; question?: string; note?: string }) =>
+    req<Lead>(`/leads/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+
+  removeLead: (id: string) => req<{ ok: boolean }>(`/leads/${id}`, { method: 'DELETE' }),
 
   signals: (scriptId?: string) =>
     req<SignalSummary>(`/signals/summary${scriptId ? `?scriptId=${scriptId}` : ''}`),

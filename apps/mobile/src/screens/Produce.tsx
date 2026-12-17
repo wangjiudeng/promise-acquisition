@@ -3,7 +3,15 @@ import { Button, Card, Shell, Tag } from '@pa/ui';
 import { api } from '../api';
 import type { Script, SignalSummary, VideoJob } from '../api';
 
-export function Produce({ script, onBack }: { script: Script; onBack: () => void }) {
+export function Produce({
+  script,
+  onBack,
+  onNext,
+}: {
+  script: Script;
+  onBack: () => void;
+  onNext: () => void;
+}) {
   const [entry, setEntry] = useState<'avatar' | 'real' | null>(null);
   const [portrait, setPortrait] = useState<string | null>(null);
   const [selfie, setSelfie] = useState<string | null>(null);
@@ -283,10 +291,19 @@ export function Produce({ script, onBack }: { script: Script; onBack: () => void
               <Button variant="ghost" onClick={() => setJob(null)}>
                 换一条脚本再出一版
               </Button>
+
+              <Button onClick={onNext}>发出去之后，有人来问就记下来</Button>
+
             </>
           ) : null}
         </>
       )}
+
+      {/* 出片是最后一步，但发出去是在外面手动做的。
+          他可能隔一天回来补线索，所以这个入口不能只挂在"生成成功"之后。 */}
+      <Button variant="ghost" onClick={onNext}>
+        视频已经发出去了？先记一条线索
+      </Button>
     </Shell>
   );
 }

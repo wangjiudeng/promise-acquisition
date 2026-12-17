@@ -1,6 +1,6 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import type { DatabaseSync } from 'node:sqlite';
-import type { Diagnosis, PromiseCard, Script, SignalItem, VideoJob } from '@pa/domain';
+import type { Diagnosis, Lead, LeadStage, PromiseCard, Script, SignalItem, VideoJob } from '@pa/domain';
 import { currentUserId } from '../auth/context';
 import { DbService } from '../db/db.service';
 
@@ -203,6 +203,67 @@ export class StoreService {
       coverUrl: row.cover_url ? String(row.cover_url) : undefined,
       message: row.message ? String(row.message) : undefined,
       createdAt: String(row.created_at),
+    };
+  }
+
+  /* ---------------- 线索 ---------------- */
+
+  saveLead(lead: Lead) {
+    this.db
+      .prepare(
+        `INSERT INTO leads (id, user_id, script_id, question, stage, source, note, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           script_id = excluded.script_id,
+           question = excluded.question,
+           stage = excluded.stage,
+           source = excluded.source,
+           note = excluded.note,
+           updated_at = excluded.updated_at`,
+      )
+      .run(
+        lead.id,
+        this.uid(),
+        lead.scriptId ?? null,
+        lead.question,
+        lead.stage,
+        lead.source ?? null,
+        lead.note ?? null,
+        lead.createdAt,
+        lead.updatedAt,
+      );
+    return lead;
+  }
+
+  getLead(id: string): Lead | null {
+    const row = this.db.prepare('SELECT * FROM leads WHERE id = ? AND user_id = ?').get(id, this.uid()) as
+      | Row
+      | undefined;
+    return row ? this.toLead(row) : null;
+  }
+
+  listLeads(): Lead[] {
+    const rows = this.db
+      .prepare('SELECT * FROM leads WHERE user_id = ? ORDER BY created_at DESC')
+      .all(this.uid()) as Row[];
+    return rows.map((row) => this.toLead(row));
+  }
+
+  deleteLead(id: string): boolean {
+    const res = this.db.prepare('DELETE FROM leads WHERE id = ? AND user_id = ?').run(id, this.uid());
+    return Number(res.changes) > 0;
+  }
+
+  private toLead(row: Row): Lead {
+    return {
+      id: String(row.id),
+      scriptId: row.script_id ? String(row.script_id) : undefined,
+      question: String(row.question),
+      stage: String(row.stage) as LeadStage,
+      source: row.source ? String(row.source) : undefined,
+      note: row.note ? String(row.note) : undefined,
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
     };
   }
 

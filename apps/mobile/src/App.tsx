@@ -10,8 +10,9 @@ import { PromiseScreen } from './screens/PromiseScreen';
 import { Gate } from './screens/Gate';
 import { Scripts } from './screens/Scripts';
 import { Produce } from './screens/Produce';
+import { Leads } from './screens/Leads';
 
-type Stage = 'intake' | 'survey' | 'evidence' | 'risks' | 'promise' | 'gate' | 'scripts' | 'produce';
+type Stage = 'intake' | 'survey' | 'evidence' | 'risks' | 'promise' | 'gate' | 'scripts' | 'produce' | 'leads';
 
 export function App() {
   const [stage, setStage] = useState<Stage>('intake');
@@ -209,7 +210,14 @@ export function App() {
       )}
 
       {stage === 'produce' && script && (
-        <Produce script={script} onBack={() => setStage('scripts')} />
+        <Produce
+          script={script}
+          onBack={() => setStage('scripts')}
+          onNext={() => setStage('leads')}
+        />
+      )}
+      {stage === 'leads' && (
+        <Leads onBack={() => setStage('produce')} onRestart={() => setStage('intake')} />
       )}
 
       {err ? (

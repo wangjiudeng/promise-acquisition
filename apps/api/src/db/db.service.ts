@@ -56,6 +56,19 @@ CREATE TABLE IF NOT EXISTS signals (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_signals_user ON signals(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS leads (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL,
+  script_id   TEXT,
+  question    TEXT NOT NULL,
+  stage       TEXT NOT NULL,
+  source      TEXT,
+  note        TEXT,
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_leads_user ON leads(user_id, created_at DESC);
 `;
 
 @Injectable()
