@@ -1,0 +1,194 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api } from './api';
+import type { Diagnosis, Pack, PromiseCard, Risk, Script } from './api';
+import { Intake } from './screens/Intake';
+import { Survey } from './screens/Survey';
+import { Evidence as EvidenceScreen } from './screens/Evidence';
+import { Risks } from './screens/Risks';
+import { PromiseScreen } from './screens/PromiseScreen';
+import { Gate } from './screens/Gate';
+import { Scripts } from './screens/Scripts';
+import { Produce } from './screens/Produce';
+
+type Stage = 'intake' | 'survey' | 'evidence' | 'risks' | 'promise' | 'gate' | 'scripts' | 'produce';
+
+export function App() {
+  const [stage, setStage] = useState<Stage>('intake');
+  const [packs, setPacks] = useState<Pack[]>([]);
+  const [diag, setDiag] = useState<Diagnosis | null>(null);
+  const [risk, setRisk] = useState<Risk | null>(null);
+  const [promise, setPromise] = useState<PromiseCard | null>(null);
+  const [scripts, setScripts] = useState<Script[]>([]);
+  const [script, setScript] = useState<Script | null>(null);
+  const [risks, setRisks] = useState<Risk[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.packs().then(setPacks).catch((e) => setErr(String(e.message ?? e)));
+  }, []);
+
+  // 换屏回到顶部，否则新一屏会停在上一条的滚动位置
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [stage]);
+
+  const run = useCallback(async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await fn();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const create = (input: { industryId: string; city: string; ticket: string; lead: string }) =>
+    run(async () => {
+      const d = await api.createDiagnosis(input);
+      setDiag(d);
+      setStage('survey');
+    });
+
+  const submitSurvey = (answers: Record<string, string>) =>
+    run(async () => {
+      if (!diag) return;
+      const d = await api.survey(diag.id, answers);
+      setDiag(d);
+      const list = await api.risks(d.id);
+      setRisks(list);
+      setStage('risks');
+    });
+
+  const submitEvidence = (items: { type: '已成交' | '未成交' | '争议'; text: string }[]) =>
+    run(async () => {
+      if (!diag) return;
+      const res = await api.evidence(diag.id, items);
+      const analyzed = await api.analyze(res.diagnosis.id);
+      setDiag(analyzed);
+      const list = await api.risks(analyzed.id);
+      setRisks(list);
+      setStage('risks');
+    });
+
+  const pickRisk = (r: Risk) =>
+    run(async () => {
+      if (!diag) return;
+      const p = await api.promise(diag.id, r.id);
+      setRisk(r);
+      setPromise(p);
+      setStage('promise');
+    });
+
+  const updatePromise = (patch: Partial<PromiseCard>) =>
+    run(async () => {
+      if (!promise) return;
+      const res = await api.patchPromise(promise.id, patch);
+      setPromise(res.promise);
+    });
+
+  const submitGate = (answers: { contract: string; penalty: string; count: string }) =>
+    run(async () => {
+      if (!promise) return;
+      const res = await api.gate(promise.id, answers);
+      setPromise(res.promise);
+      setStage('gate');
+    });
+
+  const generate = () =>
+    run(async () => {
+      if (!promise) return;
+      const res = await api.generateScripts(promise.id);
+      setScripts(res.scripts);
+      setStage('scripts');
+    });
+
+  const startProduce = (s: Script) => {
+    setScript(s);
+    setStage('produce');
+  };
+
+  const back = {
+    intake: () => setStage('intake'),
+    survey: () => setStage('survey'),
+    evidence: () => setStage('evidence'),
+    risks: () => setStage('risks'),
+    promise: () => setStage('promise'),
+    gate: () => setStage('gate'),
+    scripts: () => setStage('scripts'),
+  };
+
+  return (
+    <div className="fade-in" key={stage}>
+      {stage === 'intake' && <Intake packs={packs} busy={busy} onSubmit={create} />}
+
+      {stage === 'survey' && diag && (
+        <Survey diag={diag} busy={busy} onSubmit={submitSurvey} onBack={() => setStage('intake')} />
+      )}
+
+      {stage === 'evidence' && diag && (
+        <EvidenceScreen
+          diag={diag}
+          busy={busy}
+          onSubmit={submitEvidence}
+          onBack={() => setStage('risks')}
+        />
+      )}
+
+      {stage === 'risks' && diag && (
+        <Risks
+          diag={diag}
+          risks={risks}
+          busy={busy}
+          onPick={pickRisk}
+          onAddEvidence={() => setStage('evidence')}
+          onBack={() => setStage('survey')}
+        />
+      )}
+
+      {stage === 'promise' && promise && (
+        <PromiseScreen
+          promise={promise}
+          risk={risk}
+          busy={busy}
+          onChange={updatePromise}
+          onNext={() => setStage('gate')}
+          onBack={() => setStage('risks')}
+        />
+      )}
+
+      {stage === 'gate' && promise && (
+        <Gate
+          promise={promise}
+          busy={busy}
+          onSubmit={submitGate}
+          onNext={generate}
+          onBack={() => setStage('promise')}
+          onBackToRisks={() => setStage('risks')}
+        />
+      )}
+
+      {stage === 'scripts' && promise && (
+        <Scripts
+          scripts={scripts}
+          busy={busy}
+          onProduce={startProduce}
+          onBack={() => setStage('gate')}
+          onRegenerate={generate}
+        />
+      )}
+
+      {stage === 'produce' && script && (
+        <Produce script={script} onBack={() => setStage('scripts')} />
+      )}
+
+      {err ? (
+        <div className="toast" role="alert" onClick={() => setErr(null)}>
+          {err}
+        </div>
+      ) : null}
+    </div>
+  );
+}

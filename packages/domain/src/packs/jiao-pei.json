@@ -1,0 +1,69 @@
+{
+  "id": "jiao-pei",
+  "name": "教培",
+  "version": "0.0.1",
+  "status": "draft",
+  "contentTypes": ["观点", "案例", "流程", "答疑", "筛选"],
+  "survey": [
+    {
+      "id": "q1",
+      "title": "家长最常说的三句推辞是什么",
+      "type": "text",
+      "required": true
+    },
+    {
+      "id": "q2",
+      "title": "试听之后最难推进的一步",
+      "type": "choice",
+      "options": ["试听完当场", "回去商量", "比价阶段", "快开课时"],
+      "required": true
+    },
+    {
+      "id": "q3",
+      "title": "退费最多发生在什么时候",
+      "type": "choice",
+      "options": ["开课两周内", "期中", "期末", "很少退费"],
+      "required": true
+    },
+    {
+      "id": "q4",
+      "title": "有哪件事你绝对不敢承诺",
+      "hint": "比如提分、包过、随时退",
+      "type": "text",
+      "required": true
+    }
+  ],
+  "risks": [
+    {
+      "id": "no-effect",
+      "title": "学完没效果，钱退不回来",
+      "say": "先上一期试试吧，效果好再说",
+      "surface": "想小额试错",
+      "fear": "报了一学期，孩子成绩没动，钱也退不回来，还耽误了时间",
+      "worst": "钱花了、时间过了、孩子更厌学，家长在亲戚面前没法交代",
+      "prior": { "freq": 6, "impact": 9 }
+    },
+    {
+      "id": "refund-trap",
+      "title": "退费要扣一大笔",
+      "say": "你们退费怎么算",
+      "surface": "问退款政策",
+      "fear": "合同里写着各种扣费条款，最后退不了几个钱",
+      "worst": "孩子不学了，钱卡在机构，闹到投诉也没用",
+      "prior": { "freq": 4, "impact": 8 }
+    },
+    {
+      "id": "teacher-change",
+      "title": "好老师上两节课就换人",
+      "say": "这个老师一直带吗",
+      "surface": "确认师资稳定",
+      "fear": "试听是名师，正课换新人，孩子刚适应又得重来",
+      "worst": "一学期换三个老师，孩子什么都没学进去",
+      "prior": { "freq": 3, "impact": 6 }
+    }
+  ],
+  "promiseTemplates": [
+    "开课{天数}内不满意，{退费比例}全额退，{扣费项}不计",
+    "整个学期由{教师姓名}带班，更换需{提前天数}通知并{补偿方式}"
+  ]
+}

@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { judgeGate, scorePromise, validatePromise } from '../src/rules';
+import { classifySignal, summarizeSignals } from '../src/signals';
+import { assertAllPacksValid, listPacks, validatePack, getPack } from '../src/pack';
+import type { PromiseCard, SignalItem } from '../src/types';
+
+const GOOD: PromiseCard = {
+  id: 'p1',
+  riskId: 'r1',
+  result: '签约后施工增项不超过合同金额的 5%',
+  acceptance: '开工前给你一份逐项报价单，每一项增项必须你签字确认才施工',
+  boundary: '仅限你没有主动变更需求；水电改造按实测结算，但不超过报价的 10%',
+  penalty: '超出 5% 的部分由公司承担，直接从尾款扣除',
+  evidenceAnchor: '3 份同户型签约价与结算价对照表',
+};
+
+describe('承诺规则引擎', () => {
+  it('完整承诺通过全部硬规则', () => {
+    expect(validatePromise(GOOD)).toHaveLength(0);
+    const score = scorePromise(GOOD);
+    expect(score.passed).toBe(true);
+    expect(score.productionReady).toBe(true);
+  });
+
+  it('口号式承诺被 R1 打回', () => {
+    const bad = { ...GOOD, result: '我们绝不恶意增项，诚信经营' };
+    const violations = validatePromise(bad);
+    expect(violations.some((v) => v.rule === 'R1')).toBe(true);
+    expect(scorePromise(bad).passed).toBe(false);
+  });
+
+  it('结果没有数字也被 R1 打回', () => {
+    const bad = { ...GOOD, result: '施工过程中不会乱收费' };
+    expect(validatePromise(bad).some((v) => v.rule === 'R1')).toBe(true);
+  });
+
+  it('满意为准这种验收被 R2 打回', () => {
+    const bad = { ...GOOD, acceptance: '客户满意为准' };
+    expect(validatePromise(bad).some((v) => v.rule === 'R2')).toBe(true);
+  });
+
+  it('负责到底不是后果，被 R3 打回', () => {
+    const bad = { ...GOOD, penalty: '我们负责到底' };
+    expect(validatePromise(bad).some((v) => v.rule === 'R3')).toBe(true);
+  });
+
+  it('证据只有待提供被 R4 打回', () => {
+    const bad = { ...GOOD, evidenceAnchor: '待提供' };
+    expect(validatePromise(bad).some((v) => v.rule === 'R4')).toBe(true);
+  });
+});
+
+describe('可兑现性闸门', () => {
+  it('举不出走掉的客户，一律否掉', () => {
+    const r = judgeGate({ contract: '敢，马上能加', penalty: '超出部分全免', count: '想不起来' });
+    expect(r.verdict).toBe('rejected');
+    expect(r.action).toBe('drop-or-validate');
+  });
+
+  it('不敢写进合同则降级', () => {
+    const r = judgeGate({ contract: '要改一下才敢', penalty: '超出部分全免', count: '3 个以上' });
+    expect(r.verdict).toBe('degraded');
+    expect(r.action).toBe('narrow-scope');
+  });
+
+  it('敢签、说得出客户、有后果才通过', () => {
+    const r = judgeGate({ contract: '敢，马上能加', penalty: '超出部分全免', count: '1 到 2 个' });
+    expect(r.verdict).toBe('passed');
+    expect(r.action).toBe('to-content');
+  });
+});
+
+describe('客源信号', () => {
+  it('问增项算有效', () => {
+    const r = classifySignal('你们 89 平这个户型，增项是不是也按 5% 算');
+    expect(r.valid).toBe(true);
+    expect(r.kind).toBe('问增项责任');
+  });
+
+  it('讲得真好不算', () => {
+    expect(classifySignal('讲得真好，关注了').valid).toBe(false);
+  });
+
+  it('同行先排除', () => {
+    expect(classifySignal('我也是做装修的，交流一下').kind).toBe('同行');
+  });
+
+  it('三条有效信号才允许放大', () => {
+    const items: SignalItem[] = [
+      { id: '1', scriptId: 's', platform: 'douyin', text: '多少钱一平', valid: true, kind: '问报价方式' },
+      { id: '2', scriptId: 's', platform: 'douyin', text: '什么时候能开工', valid: true, kind: '问开工时间' },
+      { id: '3', scriptId: 's', platform: 'douyin', text: '求资料', valid: false, kind: '无效' },
+    ];
+    expect(summarizeSignals(items).amplify).toBe(false);
+    items.push({ id: '4', scriptId: 's', platform: 'douyin', text: '120 平能来看看吗', valid: true, kind: '问面积户型' });
+    expect(summarizeSignals(items).amplify).toBe(true);
+  });
+});
+
+describe('行业包', () => {
+  it('内置包全部通过校验', () => {
+    expect(() => assertAllPacksValid()).not.toThrow();
+  });
+
+  it('缺四层字段的包会被拒绝', () => {
+    const pack = getPack('deng-xiu');
+    const broken = JSON.parse(JSON.stringify(pack));
+    broken.risks[0].worst = '';
+    expect(validatePack(broken).length).toBeGreaterThan(0);
+  });
+
+  it('换行业只是换包，不改代码', () => {
+    const ids = listPacks().map((p) => p.id);
+    expect(ids).toContain('deng-xiu');
+    expect(ids).toContain('jiao-pei');
+    expect(getPack('jiao-pei').risks[0].fear.length).toBeGreaterThan(4);
+  });
+});

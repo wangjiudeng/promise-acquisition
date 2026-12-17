@@ -1,0 +1,19 @@
+{
+  "name": "promise-acquisition",
+  "version": "0.2.0",
+  "private": true,
+  "description": "承诺获客：从聊天记录挖风险，封顶成承诺，再反推获客内容",
+  "packageManager": "pnpm@11.7.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @pa/domain build && pnpm -r --parallel dev",
+    "dev:api": "pnpm --filter @pa/domain build && pnpm --filter @pa/api dev",
+    "dev:mobile": "pnpm --filter @pa/mobile dev",
+    "dev:pc": "pnpm --filter @pa/pc dev",
+    "build": "pnpm --filter @pa/domain build && pnpm -r build",
+    "test": "pnpm --filter @pa/domain test",
+    "typecheck": "pnpm -r typecheck"
+  }
+}
