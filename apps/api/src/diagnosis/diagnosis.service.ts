@@ -7,7 +7,7 @@ import type {
   PromiseCard,
   Risk,
 } from '@pa/domain';
-import { EVIDENCE_TYPES, getPack, listPacks, scorePromise } from '@pa/domain';
+import { EVIDENCE_TYPES, getPack, listPacks, maskSensitive, scorePromise } from '@pa/domain';
 import { LLM_PROVIDER } from '../providers/llm.provider';
 import type { LlmProvider } from '../providers/llm.provider';
 import { StoreService } from '../store/store.service';
@@ -142,7 +142,8 @@ export class DiagnosisService {
       if (!EVIDENCE_TYPES.includes(type)) {
         throw new BadRequestException(`证据类型不合法：${type}`);
       }
-      const text = (item.text ?? '').trim();
+      // 落库前先脱敏：中介贴的是公司客户的聊天，手机号和身份证不能进库
+      const text = maskSensitive((item.text ?? '').trim());
       if (text.length < 4) continue;
 
       // 没指定 riskId 时，用二元组重合度自动归类；重合太少宁可不归，

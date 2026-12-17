@@ -1,5 +1,6 @@
 import type { PromiseCard, Risk } from '@pa/domain';
-import { DENGXIU_BUDGET_SCRIPTS, TYPE_TEMPLATES } from './fixtures';
+import { DENGXIU_BUDGET_SCRIPTS, FANGCHAN_HIDEDEFECT_SCRIPTS, TYPE_TEMPLATES } from './fixtures';
+import { promiseFor } from './promises';
 import type { AnalyzeInput, LlmProvider, PromiseInput, ScriptDraft, ScriptInput } from './llm.provider';
 
 function clamp(n: number, min: number, max: number): number {
@@ -45,19 +46,11 @@ export class MockLlmProvider implements LlmProvider {
 
   async buildPromise(input: PromiseInput): Promise<PromiseCard> {
     const { pack, risk } = input;
-    const key = `${pack.id}:${risk.packRiskId}`;
 
-    if (key === 'deng-xiu:budget-runaway') {
-      return {
-        id: '',
-        riskId: risk.id,
-        result: '签约后施工增项不超过合同金额的 5%',
-        acceptance:
-          '开工前给你一份逐项报价单，每项写明品牌、型号、数量、单价；每一个增项必须你签字确认才施工',
-        boundary: '仅限你没有主动变更需求、没有新增项目；水电改造按实测结算，但不超过报价的 10%',
-        penalty: '超出 5% 的部分由公司承担，直接从尾款扣除',
-        evidenceAnchor: '待提供',
-      };
+    // 已校准的承诺卡（有人真的敢兑现、也真的赔得起）优先
+    const calibrated = promiseFor(pack.id, risk.packRiskId);
+    if (calibrated) {
+      return { ...calibrated, id: '', riskId: risk.id };
     }
 
     // 通用句式：还没沉淀专属承诺的行业包先用它，够跑流程，不够上线
@@ -79,6 +72,9 @@ export class MockLlmProvider implements LlmProvider {
     // 已经验证过能带来咨询的脚本，直接复用
     if (key === 'deng-xiu:budget-runaway') {
       return DENGXIU_BUDGET_SCRIPTS;
+    }
+    if (key === 'fang-chan:hide-defect') {
+      return FANGCHAN_HIDEDEFECT_SCRIPTS;
     }
 
     const types = Object.keys(TYPE_TEMPLATES) as Array<keyof typeof TYPE_TEMPLATES>;

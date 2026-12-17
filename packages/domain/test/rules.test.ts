@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { judgeGate, scorePromise, validatePromise } from '../src/rules';
 import { classifySignal, summarizeSignals } from '../src/signals';
 import { assertAllPacksValid, listPacks, validatePack, getPack } from '../src/pack';
+import { maskSensitive } from '../src/mask';
 import type { PromiseCard, SignalItem } from '../src/types';
 
 const GOOD: PromiseCard = {
@@ -114,5 +115,36 @@ describe('行业包', () => {
     expect(ids).toContain('deng-xiu');
     expect(ids).toContain('jiao-pei');
     expect(getPack('jiao-pei').risks[0].fear.length).toBeGreaterThan(4);
+  });
+});
+
+describe('脱敏', () => {
+  it('手机号只留前三后四', () => {
+    expect(maskSensitive('客户电话 13812345678，明天联系')).toBe('客户电话 138****5678，明天联系');
+    expect(maskSensitive('138-1234-5678')).toBe('138****5678');
+  });
+
+  it('身份证保留地区与末四位', () => {
+    expect(maskSensitive('340104199001011234')).toBe('340104********1234');
+  });
+
+  it('不改对话内容：小区名、金额、抱怨都留着', () => {
+    const raw = '滨湖世纪城那套一楼，客户说返潮，报价 168 万，中介费两个点';
+    expect(maskSensitive(raw)).toBe(raw);
+  });
+});
+
+describe('房产中介包', () => {
+  it('能加载且通过校验', () => {
+    const pack = getPack('fang-chan');
+    expect(validatePack(pack)).toHaveLength(0);
+    expect(pack.risks.length).toBe(6);
+  });
+
+  it('六条风险的四层都写实了', () => {
+    for (const risk of getPack('fang-chan').risks) {
+      expect(risk.fear.length).toBeGreaterThanOrEqual(20);
+      expect(risk.worst.length).toBeGreaterThanOrEqual(20);
+    }
   });
 });

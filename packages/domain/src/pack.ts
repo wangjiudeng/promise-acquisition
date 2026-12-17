@@ -1,6 +1,7 @@
 import type { IndustryPack } from './types';
 import dengXiu from './packs/deng-xiu.json';
 import jiaoPei from './packs/jiao-pei.json';
+import fangChan from './packs/fang-chan.json';
 
 /**
  * 行业包注册表。
@@ -11,6 +12,7 @@ import jiaoPei from './packs/jiao-pei.json';
 const PACKS: Record<string, IndustryPack> = {
   'deng-xiu': dengXiu as unknown as IndustryPack,
   'jiao-pei': jiaoPei as unknown as IndustryPack,
+  'fang-chan': fangChan as unknown as IndustryPack,
 };
 
 export interface PackSummary {
