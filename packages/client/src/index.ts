@@ -190,6 +190,25 @@ export interface LeadSummary {
   advice: string;
 }
 
+export type Platform = 'douyin' | 'xiaohongshu' | 'shipinhao' | 'kuaishou';
+
+export interface PublishKit {
+  platform: Platform;
+  platformName: string;
+  titleMax: number;
+  title: string;
+  altTitles: string[];
+  body: string;
+  hashtags: string[];
+  location: string;
+  firstComment: string;
+  coverText: string;
+  bodyHint: string;
+  checklist: string[];
+  warnings: string[];
+  sanitized: boolean;
+}
+
 export interface Diagnosis {
   id: string;
   packId: string;
@@ -320,6 +339,12 @@ export const api = {
 
   signal: (input: { scriptId: string; text: string; platform?: string }) =>
     req<SignalItem>('/signals', { method: 'POST', body: JSON.stringify(input) }),
+
+  publishKit: (scriptId: string, platforms?: Platform[]) =>
+    req<{ scriptId: string; kits: PublishKit[] }>('/publish/kit', {
+      method: 'POST',
+      body: JSON.stringify({ scriptId, platforms }),
+    }),
 
   leads: () => req<Lead[]>('/leads'),
 

@@ -137,6 +137,13 @@ async function main() {
   const draft = await call('PATCH', `/promises/${promise.id}`, { result: '保证让你满意' });
   ok('模板话术被杀', draft.data?.promise?.score?.violations?.some((v) => v.rule === 'R1'));
 
+  console.log(`\n[6.5/7] 发布包`);
+  const kit = await call('POST', '/publish/kit', { scriptId: list[0].id });
+  ok('四个平台都出文案', kit.data?.kits?.length === 4, JSON.stringify(kit.data).slice(0, 120));
+  ok('标题没超平台上限', (kit.data?.kits ?? []).every((k) => k.title.length <= k.titleMax));
+  ok('抖音给 5 个话题', kit.data?.kits?.find((k) => k.platform === 'douyin')?.hashtags.length === 5);
+  ok('每条都带红线与发布前清单', (kit.data?.kits ?? []).every((k) => k.warnings.length > 0 && k.checklist.length >= 3));
+
   console.log(`\n[7/7] 出片与信号`);
   const videos = await call('POST', '/videos', {
     scriptId: list[0].id,

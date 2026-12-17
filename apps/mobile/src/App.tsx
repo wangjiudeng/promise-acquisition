@@ -11,8 +11,9 @@ import { Gate } from './screens/Gate';
 import { Scripts } from './screens/Scripts';
 import { Produce } from './screens/Produce';
 import { Leads } from './screens/Leads';
+import { Publish } from './screens/Publish';
 
-type Stage = 'intake' | 'survey' | 'evidence' | 'risks' | 'promise' | 'gate' | 'scripts' | 'produce' | 'leads';
+type Stage = 'intake' | 'survey' | 'evidence' | 'risks' | 'promise' | 'gate' | 'scripts' | 'produce' | 'publish' | 'leads';
 
 export function App() {
   const [stage, setStage] = useState<Stage>('intake');
@@ -213,11 +214,18 @@ export function App() {
         <Produce
           script={script}
           onBack={() => setStage('scripts')}
+          onNext={() => setStage('publish')}
+        />
+      )}
+      {stage === 'publish' && script && (
+        <Publish
+          script={script}
+          onBack={() => setStage('produce')}
           onNext={() => setStage('leads')}
         />
       )}
       {stage === 'leads' && (
-        <Leads onBack={() => setStage('produce')} onRestart={() => setStage('intake')} />
+        <Leads onBack={() => setStage('publish')} onRestart={() => setStage('intake')} />
       )}
 
       {err ? (

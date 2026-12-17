@@ -4,6 +4,7 @@ import { classifySignal, summarizeSignals } from '../src/signals';
 import { assertAllPacksValid, listPacks, validatePack, getPack } from '../src/pack';
 import { maskSensitive } from '../src/mask';
 import { summarizeLeads, nextStage } from '../src/leads';
+import { buildKit, fit, PLATFORMS } from '../src/publish';
 import type { PromiseCard, SignalItem } from '../src/types';
 
 const GOOD: PromiseCard = {
@@ -184,5 +185,54 @@ describe('线索台账', () => {
   it('推进一格不会越过成交', () => {
     expect(nextStage('咨询')).toBe('留资');
     expect(nextStage('成交')).toBe('成交');
+  });
+});
+
+describe('发布包', () => {
+  const base = {
+    city: '合肥',
+    packId: 'fang-chan',
+    riskTitle: '房子有硬伤，带看的时候不告诉我',
+    type: '观点' as const,
+    hook: '带你看房的中介，敢不敢主动说这三句话',
+    body: '第一句问房龄。第二句问产权抵押。第三句问这一层有没有群租。三句都不主动说的，不是不懂，是不打算让你知道。',
+    cta: '你最近看的那套，评论区打小区名，我告诉你到物业查哪三项。',
+    promiseResult: '带看当场告诉你这套房的 3 处硬伤，漏说一处佣金减 2000 元',
+  };
+
+  it('四个平台都能出，标题不超各自上限', () => {
+    for (const p of PLATFORMS) {
+      const kit = buildKit({ ...base, platform: p.key });
+      expect(kit.title.length).toBeLessThanOrEqual(p.titleMax);
+      expect(kit.altTitles.length).toBeGreaterThan(0);
+      for (const t of kit.altTitles) expect(t.length).toBeLessThanOrEqual(p.titleMax);
+    }
+  });
+
+  it('话题数量按平台给，且带城市和行业词', () => {
+    const dy = buildKit({ ...base, platform: 'douyin' });
+    expect(dy.hashtags).toHaveLength(5);
+    expect(dy.hashtags[0]).toContain('合肥');
+    expect(dy.hashtags.every((t) => t.startsWith('#'))).toBe(true);
+    expect(buildKit({ ...base, platform: 'shipinhao' }).hashtags).toHaveLength(3);
+  });
+
+  it('文案里出现联系方式会被换掉并标出来', () => {
+    const kit = buildKit({ ...base, platform: 'douyin', cta: '想聊的加微信 zhoulove123' });
+    expect(kit.sanitized).toBe(true);
+    expect(kit.body).not.toContain('微信');
+    expect(kit.firstComment).not.toContain('zhoulove123');
+  });
+
+  it('小红书是分点笔记体，抖音是直给', () => {
+    const xhs = buildKit({ ...base, platform: 'xiaohongshu' });
+    expect(xhs.body).toContain('1️⃣');
+    const dy = buildKit({ ...base, platform: 'douyin' });
+    expect(dy.body).not.toContain('1️⃣');
+  });
+
+  it('截断不切在数字中间', () => {
+    expect(fit('增项不超过 5% 的部分', 6)).toBe('增项不超过');
+    expect(fit('短句', 10)).toBe('短句');
   });
 });
