@@ -185,3 +185,71 @@ export function Shell({
     </div>
   );
 }
+
+/** 试用期入口：一个邀请码 + 一个称呼。不做注册、不做验证码。 */
+export function Login({
+  brand,
+  desc,
+  onSubmit,
+  busy,
+  error,
+}: {
+  brand: string;
+  desc: string;
+  onSubmit: (input: { code: string; name: string }) => void;
+  busy?: boolean;
+  error?: string | null;
+}) {
+  const [code, setCode] = React.useState('');
+  const [name, setName] = React.useState('');
+
+  return (
+    <div
+      style={{
+        minHeight: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 24,
+        background: 'var(--paper)',
+      }}
+    >
+      <div style={{ width: '100%', maxWidth: 380, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ marginBottom: 4 }}>
+          <h1 className="pa-h1" style={{ marginBottom: 6 }}>
+            {brand}
+          </h1>
+          <p className="pa-body">{desc}</p>
+        </div>
+
+        <Field label="邀请码">
+          <input
+            className="pa-input"
+            value={code}
+            placeholder="发起人给你的那串字"
+            onChange={(e) => setCode(e.target.value)}
+          />
+        </Field>
+
+        <Field label="怎么称呼你" hint="只显示在你自己这边，别人看不到。">
+          <input
+            className="pa-input"
+            value={name}
+            placeholder="比如：老周（装修）"
+            onChange={(e) => setName(e.target.value)}
+          />
+        </Field>
+
+        {error ? <div className="pa-warnbox">{error}</div> : null}
+
+        <Button disabled={busy || !code.trim()} onClick={() => onSubmit({ code: code.trim(), name })}>
+          {busy ? '进入中…' : '进去看看'}
+        </Button>
+
+        <p className="pa-note">
+          你贴的聊天记录只有你自己能看见。试用期间数据存在这台服务器上，随时可以让我清掉。
+        </p>
+      </div>
+    </div>
+  );
+}

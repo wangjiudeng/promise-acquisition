@@ -22,10 +22,24 @@ function ok(name, cond, extra = '') {
   }
 }
 
+/** 登录拿到的身份，后续每个请求都带上 */
+let uid = '';
+
+async function login() {
+  const code = process.env.TRIAL_CODE ?? 'pa-trial';
+  const { status, data } = await call('POST', '/auth/login', { code, name: '冒烟机器人' });
+  if (status >= 400 || !data?.id) throw new Error(`登录失败（${status}）：${JSON.stringify(data)}`);
+  uid = data.id;
+  ok('邀请码登录拿到身份', Boolean(uid));
+}
+
 async function call(method, path, body) {
+  const headers = {};
+  if (body) headers['content-type'] = 'application/json';
+  if (uid) headers['x-pa-user'] = uid;
   const res = await fetch(`${BASE}${path}`, {
     method,
-    headers: body ? { 'content-type': 'application/json' } : undefined,
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await res.text();
@@ -39,6 +53,9 @@ async function call(method, path, body) {
 }
 
 async function main() {
+  console.log(`\n[0/7] 用邀请码进入`);
+  await login();
+
   console.log(`\n[1/7] 选行业`);
   const packs = await call('GET', '/packs');
   ok('行业包可读', packs.status === 200 && packs.data.length >= 1, JSON.stringify(packs.data).slice(0, 200));

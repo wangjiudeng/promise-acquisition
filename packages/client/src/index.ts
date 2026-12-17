@@ -4,6 +4,43 @@
 const BASE =
   (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_BASE ?? '/api';
 
+/* ---------------- 身份 ---------------- */
+
+const USER_KEY = 'pa_user';
+let cachedUser = '';
+
+export function getUserId(): string {
+  return cachedUser;
+}
+
+export function setUserId(id: string) {
+  cachedUser = id;
+  try {
+    localStorage.setItem(USER_KEY, id);
+  } catch {
+    /* 隐私模式下存不了，就当这次会话有效 */
+  }
+}
+
+export function clearUser() {
+  cachedUser = '';
+  try {
+    localStorage.removeItem(USER_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** 打开页面时调一次，把上次的登录状态捞回来 */
+export function restoreUser(): string {
+  try {
+    cachedUser = localStorage.getItem(USER_KEY) ?? '';
+  } catch {
+    cachedUser = '';
+  }
+  return cachedUser;
+}
+
 export type ContentType = '观点' | '案例' | '流程' | '答疑' | '筛选';
 export type EvidenceType = '已成交' | '未成交' | '争议';
 
@@ -160,10 +197,11 @@ export interface DiagnosisSummary {
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    ...init,
-    headers: init?.body ? { 'content-type': 'application/json', ...(init.headers ?? {}) } : init?.headers,
-  });
+  const headers: Record<string, string> = { ...((init?.headers as Record<string, string>) ?? {}) };
+  if (init?.body) headers['content-type'] = 'application/json';
+  if (cachedUser) headers['x-pa-user'] = cachedUser;
+
+  const res = await fetch(`${BASE}${path}`, { ...init, headers });
   const text = await res.text();
   let data: unknown = null;
   try {
@@ -174,12 +212,35 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     const body = data as { message?: string | string[] } | null;
     const message = Array.isArray(body?.message) ? body.message.join('；') : body?.message;
+    if (res.status === 401 && path !== '/auth/login') {
+      clearUser();
+      throw new Error(message || '登录失效了，重新输入邀请码');
+    }
     throw new Error(message || `请求失败（${res.status}）`);
   }
   return data as T;
 }
 
+export interface Session {
+  id: string;
+  name: string;
+}
+
 export const api = {
+  /** 邀请码换一个身份。同一台设备再进就不用重复输了 */
+  login: async (code: string, name?: string) => {
+    const session = await req<Session>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ code, name }),
+    });
+    setUserId(session.id);
+    return session;
+  },
+
+  me: () => req<Session>('/auth/me'),
+
+  health: () => req<{ ok: boolean; users: number }>('/health'),
+
   packs: () => req<Pack[]>('/packs'),
 
   diagnoses: () => req<DiagnosisSummary[]>('/diagnosis'),

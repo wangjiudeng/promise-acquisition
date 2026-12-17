@@ -17,19 +17,28 @@
 
 - **手机端**：七步全流程，从选行业到出片、回填信号。可以真的跑完一遍。
 - **PC 端**：一条单子的工作台——改承诺看评分、批量勾脚本、批量出片、看信号盘。手机出一条，PC 出一批。
-- **后端**：NestJS，内存存储，全程可跑。没配 API Key 时走 mock（规则 + 模板），流程和校验是真的，模型和渲染是假的。
+- **后端**：NestJS + SQLite（`node:sqlite`，一个文件），重启不丢。邀请码登录，按人隔离数据——同一个码在手机和电脑上看到的是同一批单子，不同码互相看不见。
+- **一个进程发两个前端**：`/` 手机端、`/pc` 工作台，只占一个端口，试用阶段少一个域名、少一次跨域。
 
-未接的部分：真 LLM、真视频渲染（即梦）、账号与持久化。接入位置都在下面写清楚了。
+未接的部分：真 LLM、真视频渲染（即梦）。接入位置都在下面写清楚了。
 
 ## 跑起来
 
 ```bash
 pnpm install
 
+# 开发：三个进程，改代码热更新
 pnpm dev:api      # http://localhost:3001/api  （先起这个）
 pnpm dev:mobile   # http://localhost:5174       手机端
 pnpm dev:pc       # http://localhost:5175       PC 工作台
+
+# 生产：构建后一个进程全包，只开 3001
+pnpm -r build
+cd apps/api && node dist/main.js
+# 手机端 http://localhost:3001/     PC http://localhost:3001/pc
 ```
+
+第一次打开会让你输邀请码（默认 `pa-trial`，见环境变量 `TRIAL_CODES`）。
 
 PC 打开后点左上角"造一条示例"，三秒生成一条走完全程的诊断，不用先在手机上点一遍。
 
@@ -39,7 +48,7 @@ PC 打开后点左上角"造一条示例"，三秒生成一条走完全程的诊
 node scripts/smoke.mjs
 ```
 
-它会按真实顺序打一遍七步：建诊断 → 问卷 → 证据 → 分析 → 承诺 → 闸门（含否决与放行两条路径）→ 15 条脚本 → 出片 → 信号回填。
+它会先登录拿身份，再按真实顺序打一遍七步：建诊断 → 问卷 → 证据 → 分析 → 承诺 → 闸门（含否决与放行两条路径）→ 15 条脚本 → 出片 → 信号回填。共 26 项检查。
 
 ## 目录
 
@@ -56,6 +65,7 @@ docs/
   prd.md          产品文档
   architecture.md 分层与请求流
   industry-pack.md 新建行业包的规范
+  deploy.md       给朋友试用：服务器 / 内网穿透怎么选，怎么一步步弄
 scripts/
   smoke.mjs       七步冒烟
 ```
@@ -64,7 +74,7 @@ scripts/
 
 1. **模型**：`apps/api/src/providers/llm.provider.ts` 定义接口，`llm.mock.ts` 是假实现。真实现放同目录，在 `core.module.ts` 换一行 `useFactory`。
 2. **视频**：`apps/api/src/providers/video.mock.ts` 里已留 `JimengVideoProvider`，读 `JIMENG_API_KEY` / `JIMENG_ENDPOINT`，`start()` 里补真实调用即可。
-3. **存储**：`apps/api/src/store/store.service.ts` 现在是 Map。换 Postgres 只改这一个服务，业务层签名不变。
+3. **存储**：`apps/api/src/store/store.service.ts` + `db/db.service.ts` 是 SQLite。换 Postgres 只改这两个文件，业务层签名不变。
 
 ## 环境变量
 
@@ -72,6 +82,8 @@ scripts/
 
 ```
 PORT=3001
+DB_FILE=data/app.db        # SQLite 文件，备份就是拷它
+TRIAL_CODES=pa-trial       # 一个码一个人，多人用英文逗号分隔
 VIDEO_PROVIDER=mock        # mock | jimeng
 LLM_PROVIDER=mock          # mock | 真实实现名
 JIMENG_API_KEY=
@@ -80,7 +92,8 @@ JIMENG_ENDPOINT=
 
 ## 已知边界
 
-- 数据在内存里，重启即清空。演示够用，上线不够。
+- 单进程单库：几十个人同时用没问题，真到几百人再换 Postgres（只动存储层两个文件）。
+- 没有找回邀请码、没有后台管理页：加人靠改 `TRIAL_CODES` 重启一次。
 - 手机端上传的素材只取文件名做占位，没有真实上传通道。
 - 小程序暂不做：个人主体申请不到"深度合成/AI 创作"类目，先做 H5。
 - 自动发布不做：没有开放接口。只做导出 + 提醒 + 信号回收。

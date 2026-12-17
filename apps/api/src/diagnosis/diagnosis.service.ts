@@ -7,7 +7,7 @@ import type {
   PromiseCard,
   Risk,
 } from '@pa/domain';
-import { EVIDENCE_TYPES, getPack, scorePromise } from '@pa/domain';
+import { EVIDENCE_TYPES, getPack, listPacks, scorePromise } from '@pa/domain';
 import { LLM_PROVIDER } from '../providers/llm.provider';
 import type { LlmProvider } from '../providers/llm.provider';
 import { StoreService } from '../store/store.service';
@@ -48,9 +48,13 @@ export class DiagnosisService {
   ) {}
 
   private require(id: string): Diagnosis {
-    const d = this.store.diagnoses.get(id);
+    const d = this.store.getDiagnosis(id);
     if (!d) throw new NotFoundException(`诊断不存在：${id}`);
     return d;
+  }
+
+  private save(d: Diagnosis) {
+    this.store.saveDiagnosis(d);
   }
 
   private buildRisks(pack: IndustryPack): Risk[] {
@@ -100,7 +104,7 @@ export class DiagnosisService {
       scripts: [],
       createdAt: this.store.now(),
     };
-    this.store.diagnoses.set(diagnosis.id, diagnosis);
+    this.store.createDiagnosis(diagnosis);
     return this.view(diagnosis);
   }
 
@@ -110,30 +114,18 @@ export class DiagnosisService {
 
   /** PC 工作台要的是"有哪些单子"，不是全部内容 */
   list() {
-    return [...this.store.diagnoses.values()]
-      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
-      .map((d) => {
-        const pack = getPack(d.packId);
-        return {
-          id: d.id,
-          packId: d.packId,
-          packName: pack.name,
-          city: d.city,
-          step: d.step,
-          createdAt: d.createdAt,
-          verifiedRisks: d.risks.filter((r) => r.status === 'verified').length,
-          promises: d.promises.length,
-          scripts: d.scripts.length,
-          topRisk: d.risks[0]?.title ?? '',
-          promise: d.promises[0] ?? null,
-        };
-      });
+    const names = new Map(listPacks().map((p) => [p.id, p.name]));
+    return this.store.listDiagnosisSummaries().map((s) => ({
+      ...s,
+      packName: names.get(s.packId) ?? s.packId,
+    }));
   }
 
   submitSurvey(id: string, answers: Record<string, string>) {
     const d = this.require(id);
     d.answers = { ...d.answers, ...answers };
     d.step = Math.max(d.step, 2) as Diagnosis['step'];
+    this.save(d);
     return this.view(d);
   }
 
@@ -178,6 +170,7 @@ export class DiagnosisService {
     }
 
     d.step = Math.max(d.step, 3) as Diagnosis['step'];
+    this.save(d);
     return { diagnosis: this.view(d), added };
   }
 
@@ -208,6 +201,7 @@ export class DiagnosisService {
 
     d.risks = risks;
     d.step = 4;
+    this.save(d);
     return this.view(d);
   }
 
@@ -240,14 +234,13 @@ export class DiagnosisService {
 
     d.promises = [promise, ...d.promises.filter((p) => p.riskId !== risk.id)];
     d.step = Math.max(d.step, 4) as Diagnosis['step'];
+    this.save(d);
     return promise;
   }
 
   findPromise(promiseId: string): { diagnosis: Diagnosis; promise: PromiseCard } {
-    for (const d of this.store.diagnoses.values()) {
-      const promise = d.promises.find((p) => p.id === promiseId);
-      if (promise) return { diagnosis: d, promise };
-    }
-    throw new NotFoundException(`承诺不存在：${promiseId}`);
+    const found = this.store.findPromise(promiseId);
+    if (!found) throw new NotFoundException(`承诺不存在：${promiseId}`);
+    return found;
   }
 }

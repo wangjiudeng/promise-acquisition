@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from './api';
+import { Login } from '@pa/ui';
+import { api, getUserId, restoreUser } from './api';
 import type { Diagnosis, Pack, PromiseCard, Risk, Script } from './api';
 import { Intake } from './screens/Intake';
 import { Survey } from './screens/Survey';
@@ -14,6 +15,9 @@ type Stage = 'intake' | 'survey' | 'evidence' | 'risks' | 'promise' | 'gate' | '
 
 export function App() {
   const [stage, setStage] = useState<Stage>('intake');
+  const [user, setUser] = useState<string>(() => restoreUser());
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [loginErr, setLoginErr] = useState<string | null>(null);
   const [packs, setPacks] = useState<Pack[]>([]);
   const [diag, setDiag] = useState<Diagnosis | null>(null);
   const [risk, setRisk] = useState<Risk | null>(null);
@@ -25,8 +29,9 @@ export function App() {
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!user) return;
     api.packs().then(setPacks).catch((e) => setErr(String(e.message ?? e)));
-  }, []);
+  }, [user]);
 
   // 换屏回到顶部，否则新一屏会停在上一条的滚动位置
   useEffect(() => {
@@ -119,6 +124,29 @@ export function App() {
     gate: () => setStage('gate'),
     scripts: () => setStage('scripts'),
   };
+
+  if (!user) {
+    return (
+      <Login
+        brand="承诺获客"
+        desc="把客户不敢来的那条理由，写成一句敢签字的承诺。"
+        busy={loginBusy}
+        error={loginErr}
+        onSubmit={async ({ code, name }) => {
+          setLoginBusy(true);
+          setLoginErr(null);
+          try {
+            await api.login(code, name);
+            setUser(getUserId());
+          } catch (e) {
+            setLoginErr(e instanceof Error ? e.message : String(e));
+          } finally {
+            setLoginBusy(false);
+          }
+        }}
+      />
+    );
+  }
 
   return (
     <div className="fade-in" key={stage}>

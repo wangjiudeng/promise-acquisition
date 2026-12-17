@@ -7,3 +7,10 @@ coverage/
 *.log
 .DS_Store
 .vite/
+
+# 试用期数据库与备份，不进仓库
+data/
+backups/
+*.db
+*.db-wal
+*.db-shm

@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { Script, SignalItem, VideoEntry, VideoJob } from '@pa/domain';
+import type { SignalItem, VideoEntry, VideoJob } from '@pa/domain';
 import { classifySignal, summarizeSignals } from '@pa/domain';
 import { VIDEO_PROVIDER } from '../providers/video.provider';
 import type { VideoProvider } from '../providers/video.provider';
@@ -28,16 +28,10 @@ export class MediaService {
     @Inject(VIDEO_PROVIDER) private readonly video: VideoProvider,
   ) {}
 
-  private findScript(scriptId: string): { script: Script; diagnosisId: string } {
-    for (const d of this.store.diagnoses.values()) {
-      const script = d.scripts.find((s) => s.id === scriptId);
-      if (script) return { script, diagnosisId: d.id };
-    }
-    throw new NotFoundException(`脚本不存在：${scriptId}`);
-  }
-
   async createVideo(dto: CreateVideoDto) {
-    const { script, diagnosisId } = this.findScript(dto.scriptId);
+    const found = this.store.findScript(dto.scriptId);
+    if (!found) throw new NotFoundException(`脚本不存在：${dto.scriptId}`);
+    const { script, diagnosis } = found;
 
     if (dto.entry === 'real' && !dto.selfieId) {
       throw new BadRequestException(
@@ -57,7 +51,6 @@ export class MediaService {
       progress: 0,
       createdAt: this.store.now(),
     };
-    this.store.videos.set(job.id, job);
 
     try {
       await this.video.start({
@@ -78,16 +71,18 @@ export class MediaService {
       job.message = err instanceof Error ? err.message : String(err);
     }
 
-    const diagnosis = this.store.diagnoses.get(diagnosisId);
-    if (diagnosis && job.status !== 'failed') {
+    this.store.saveVideo(job);
+
+    if (job.status !== 'failed') {
       diagnosis.step = 7;
+      this.store.saveDiagnosis(diagnosis);
     }
 
     return job;
   }
 
   async getVideo(id: string) {
-    const job = this.store.videos.get(id);
+    const job = this.store.getVideo(id);
     if (!job) throw new NotFoundException(`视频任务不存在：${id}`);
 
     if (job.status === 'rendering' || job.status === 'queued') {
@@ -98,16 +93,23 @@ export class MediaService {
         job.outputUrl = next.outputUrl ?? job.outputUrl;
         job.coverUrl = next.coverUrl ?? job.coverUrl;
         job.message = next.message ?? job.message;
+        this.store.saveVideo(job);
       }
     }
 
     return job;
   }
 
+  listVideos() {
+    return this.store.listVideos();
+  }
+
   addSignal(dto: CreateSignalDto) {
     const text = (dto.text ?? '').trim();
     if (text.length < 2) throw new BadRequestException('信号文本太短');
-    this.findScript(dto.scriptId);
+    if (!this.store.findScript(dto.scriptId)) {
+      throw new NotFoundException(`脚本不存在：${dto.scriptId}`);
+    }
 
     const signal = classifySignal(text);
     const item: SignalItem = {
@@ -118,14 +120,12 @@ export class MediaService {
       valid: signal.valid,
       kind: signal.kind,
     };
-    this.store.signals.push(item);
+    this.store.addSignal(item);
     return item;
   }
 
   summary(scriptId?: string) {
-    const items = scriptId
-      ? this.store.signals.filter((s) => s.scriptId === scriptId)
-      : this.store.signals;
+    const items = this.store.listSignals(scriptId);
     return { ...summarizeSignals(items), items };
   }
 }

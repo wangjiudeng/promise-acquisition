@@ -28,6 +28,7 @@ export class ContentService {
     }
 
     promise.score = scorePromise(promise);
+    this.store.saveDiagnosis(diagnosis);
     return { promise, diagnosisStep: diagnosis.step };
   }
 
@@ -42,6 +43,7 @@ export class ContentService {
     if (result.verdict !== 'rejected') {
       diagnosis.step = Math.max(diagnosis.step, 5) as typeof diagnosis.step;
     }
+    this.store.saveDiagnosis(diagnosis);
 
     return { promise, gate: result };
   }
@@ -80,6 +82,7 @@ export class ContentService {
 
     diagnosis.scripts = [...scripts, ...diagnosis.scripts.filter((s) => s.promiseId !== id)];
     diagnosis.step = Math.max(diagnosis.step, 6) as typeof diagnosis.step;
+    this.store.saveDiagnosis(diagnosis);
 
     return { scripts, score, warnings: score.violations };
   }

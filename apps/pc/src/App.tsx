@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '@pa/client';
+import { Login } from '@pa/ui';
+import { api, getUserId, restoreUser } from '@pa/client';
 import type { Diagnosis, DiagnosisSummary, PromiseCard, Script, VideoJob } from '@pa/client';
 import { PromiseView } from './views/PromiseView';
 import { ScriptsView } from './views/ScriptsView';
@@ -16,6 +17,9 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 
 export function App() {
+  const [user, setUser] = useState<string>(() => restoreUser());
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [loginErr, setLoginErr] = useState<string | null>(null);
   const [list, setList] = useState<DiagnosisSummary[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [diag, setDiag] = useState<Diagnosis | null>(null);
@@ -44,8 +48,9 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (!user) return;
     run(refreshList);
-  }, [run, refreshList]);
+  }, [run, refreshList, user]);
 
   useEffect(() => {
     if (!activeId) return;
@@ -133,6 +138,29 @@ export function App() {
       setJobs((prev) => [...created, ...prev]);
       setTab('videos');
     });
+
+  if (!user) {
+    return (
+      <Login
+        brand="承诺获客 · 工作台"
+        desc="手机出一条，这里出一批。先用邀请码进去。"
+        busy={loginBusy}
+        error={loginErr}
+        onSubmit={async ({ code, name }) => {
+          setLoginBusy(true);
+          setLoginErr(null);
+          try {
+            await api.login(code, name);
+            setUser(getUserId());
+          } catch (e) {
+            setLoginErr(e instanceof Error ? e.message : String(e));
+          } finally {
+            setLoginBusy(false);
+          }
+        }}
+      />
+    );
+  }
 
   return (
     <div className="pc">
