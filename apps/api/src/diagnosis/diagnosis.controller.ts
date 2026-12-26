@@ -1,22 +1,10 @@
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
-import { listPacks, getPack } from '@pa/domain';
 import { DiagnosisService } from './diagnosis.service';
 import type { CreateDiagnosisDto, EvidenceItemDto } from './diagnosis.service';
 
 @Controller()
 export class DiagnosisController {
   constructor(private readonly service: DiagnosisService) {}
-
-  /** 行业包列表：手机端首页的行业选择就靠它 */
-  @Get('packs')
-  packs() {
-    return listPacks();
-  }
-
-  @Get('packs/:id')
-  pack(@Param('id') id: string) {
-    return getPack(id);
-  }
 
   @Post('diagnosis')
   create(@Body() dto: CreateDiagnosisDto) {

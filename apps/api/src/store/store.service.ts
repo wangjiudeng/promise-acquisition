@@ -1,6 +1,15 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import type { DatabaseSync } from 'node:sqlite';
-import type { Diagnosis, Lead, LeadStage, PromiseCard, Script, SignalItem, VideoJob } from '@pa/domain';
+import type {
+  Diagnosis,
+  IndustryPack,
+  Lead,
+  LeadStage,
+  PromiseCard,
+  Script,
+  SignalItem,
+  VideoJob,
+} from '@pa/domain';
 import { currentUserId } from '../auth/context';
 import { DbService } from '../db/db.service';
 
@@ -251,6 +260,48 @@ export class StoreService {
 
   deleteLead(id: string): boolean {
     const res = this.db.prepare('DELETE FROM leads WHERE id = ? AND user_id = ?').run(id, this.uid());
+    return Number(res.changes) > 0;
+  }
+
+  /* ---------------- 用户自建行业包 ---------------- */
+
+  savePack(pack: IndustryPack) {
+    const now = this.now();
+    this.db
+      .prepare(
+        `INSERT INTO packs (id, user_id, name, payload, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           name = excluded.name,
+           payload = excluded.payload,
+           updated_at = excluded.updated_at`,
+      )
+      .run(pack.id, this.uid(), pack.name, JSON.stringify(pack), now, now);
+    return pack;
+  }
+
+  /** 启动时用：不带用户上下文，把所有用户包都捞出来注册 */
+  allUserPacks(): IndustryPack[] {
+    const rows = this.db.prepare('SELECT payload FROM packs').all() as Row[];
+    return rows.map((row) => JSON.parse(String(row.payload)) as IndustryPack);
+  }
+
+  listUserPacks(): IndustryPack[] {
+    const rows = this.db
+      .prepare('SELECT payload FROM packs WHERE user_id = ? ORDER BY created_at DESC')
+      .all(this.uid()) as Row[];
+    return rows.map((row) => JSON.parse(String(row.payload)) as IndustryPack);
+  }
+
+  ownsPack(id: string): boolean {
+    const row = this.db
+      .prepare('SELECT id FROM packs WHERE id = ? AND user_id = ?')
+      .get(id, this.uid());
+    return Boolean(row);
+  }
+
+  deletePack(id: string): boolean {
+    const res = this.db.prepare('DELETE FROM packs WHERE id = ? AND user_id = ?').run(id, this.uid());
     return Number(res.changes) > 0;
   }
 

@@ -8,17 +8,23 @@ export function Scripts({
   scripts,
   busy,
   onProduce,
+  onBatch,
   onBack,
   onRegenerate,
 }: {
   scripts: Script[];
   busy: boolean;
   onProduce: (s: Script) => void;
+  onBatch: (list: Script[]) => void;
   onBack: () => void;
   onRegenerate: () => void;
 }) {
   const [tab, setTab] = useState<ContentType | '全部'>('全部');
   const [copied, setCopied] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+
+  const toggle = (id: string) =>
+    setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
 
   const list = tab === '全部' ? scripts : scripts.filter((s) => s.type === tab);
 
@@ -40,9 +46,24 @@ export function Scripts({
       sub="先发观点和答疑，别一上来就推案例。"
       onBack={onBack}
       footer={
-        <Button variant="ghost" style={{ flex: 1 }} disabled={busy} onClick={onRegenerate}>
-          {busy ? '重新生成中…' : '换一批说法'}
-        </Button>
+        picked.length > 0 ? (
+          <div style={{ display: 'flex', gap: 8, flex: 1 }}>
+            <Button variant="ghost" onClick={() => setPicked([])}>
+              清空
+            </Button>
+            <Button
+              style={{ flex: 1 }}
+              disabled={busy}
+              onClick={() => onBatch(scripts.filter((s) => picked.includes(s.id)))}
+            >
+              一起出 {picked.length} 条
+            </Button>
+          </div>
+        ) : (
+          <Button variant="ghost" style={{ flex: 1 }} disabled={busy} onClick={onRegenerate}>
+            {busy ? '重新生成中…' : '换一批说法'}
+          </Button>
+        )
       }
     >
       <div className="seg" style={{ overflowX: 'auto' }}>
@@ -58,6 +79,15 @@ export function Scripts({
       {list.map((s) => (
         <Card key={s.id}>
           <div className="row row--between" style={{ marginBottom: 8 }}>
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={picked.includes(s.id)}
+              style={{ padding: '2px 10px', fontSize: 12 }}
+              onClick={() => toggle(s.id)}
+            >
+              {picked.includes(s.id) ? '✓ 选中' : '选'}
+            </button>
             <Tag tone="ok">{s.type}</Tag>
             <span className="pa-mono muted" style={{ fontSize: 12 }}>
               {s.hook.length + s.body.length + s.cta.length} 字

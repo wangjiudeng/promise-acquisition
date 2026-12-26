@@ -1,7 +1,15 @@
-import type { PromiseCard, Risk } from '@pa/domain';
+import type { IndustryPack, PromiseCard, Risk } from '@pa/domain';
 import { DENGXIU_BUDGET_SCRIPTS, FANGCHAN_HIDEDEFECT_SCRIPTS, TYPE_TEMPLATES } from './fixtures';
 import { promiseFor } from './promises';
-import type { AnalyzeInput, LlmProvider, PromiseInput, ScriptDraft, ScriptInput } from './llm.provider';
+import { draftPack } from './pack-gen';
+import type {
+  AnalyzeInput,
+  LlmProvider,
+  PackInput,
+  PromiseInput,
+  ScriptDraft,
+  ScriptInput,
+} from './llm.provider';
 
 function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
@@ -15,6 +23,10 @@ function clamp(n: number, min: number, max: number): number {
  */
 export class MockLlmProvider implements LlmProvider {
   readonly name = 'mock';
+
+  async generatePack(input: PackInput): Promise<IndustryPack> {
+    return draftPack(input.industry, input.scene);
+  }
 
   async analyze(input: AnalyzeInput): Promise<Risk[]> {
     const { risks, evidence, answers } = input;

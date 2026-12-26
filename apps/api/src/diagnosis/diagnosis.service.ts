@@ -7,7 +7,14 @@ import type {
   PromiseCard,
   Risk,
 } from '@pa/domain';
-import { EVIDENCE_TYPES, getPack, listPacks, maskSensitive, scorePromise } from '@pa/domain';
+import {
+  EVIDENCE_TYPES,
+  getPack,
+  isBuiltinPack,
+  listPacks,
+  maskSensitive,
+  scorePromise,
+} from '@pa/domain';
 import { LLM_PROVIDER } from '../providers/llm.provider';
 import type { LlmProvider } from '../providers/llm.provider';
 import { StoreService } from '../store/store.service';
@@ -89,6 +96,9 @@ export class DiagnosisService {
   }
 
   create(dto: CreateDiagnosisDto) {
+    if (!isBuiltinPack(dto.industryId) && !this.store.ownsPack(dto.industryId)) {
+      throw new NotFoundException(`行业包不存在：${dto.industryId}`);
+    }
     const pack = getPack(dto.industryId);
     const diagnosis: Diagnosis = {
       id: this.store.id('dg'),

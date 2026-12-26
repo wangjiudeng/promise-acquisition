@@ -31,8 +31,17 @@ export interface ScriptInput {
  * 接真实模型时新增一个实现，在 app.module 里换掉 provide 即可，
  * service 和 controller 一行都不用改。
  */
+export interface PackInput {
+  /** 行业名，例如"口腔""宠物殡葬""二手车" */
+  industry: string;
+  /** 用户补一句"卖什么、卖给谁"，越具体越好 */
+  scene?: string;
+}
+
 export interface LlmProvider {
   readonly name: string;
+  /** 给一个新行业起草整套包：风险候选 + 问卷。结构由代码锁死，模型只填内容 */
+  generatePack(input: PackInput): Promise<IndustryPack>;
   analyze(input: AnalyzeInput): Promise<Risk[]>;
   buildPromise(input: PromiseInput): Promise<PromiseCard>;
   buildScripts(input: ScriptInput): Promise<ScriptDraft[]>;

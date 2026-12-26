@@ -8,11 +8,21 @@ const LEADS = ['抖音', '小红书', '视频号', '美团/点评', '老客户�
 export function Intake({
   packs,
   busy,
+  historyCount,
   onSubmit,
+  onAddIndustry,
+  onEditPack,
+  onCopyPack,
+  onHistory,
 }: {
   packs: Pack[];
   busy: boolean;
+  historyCount?: number;
   onSubmit: (input: { industryId: string; city: string; ticket: string; lead: string }) => void;
+  onAddIndustry: () => void;
+  onEditPack: (id: string) => void;
+  onCopyPack: (id: string) => void;
+  onHistory: () => void;
 }) {
   const [industryId, setIndustryId] = useState('');
   const [city, setCity] = useState('合肥');
@@ -74,13 +84,50 @@ export function Intake({
                   {p.riskCount ?? '—'} 条常见风险理由 · {p.surveyCount ?? '—'} 题问卷
                 </div>
               </div>
+              <span
+                role="button"
+                tabIndex={0}
+                className="chip"
+                style={{ padding: '4px 10px', fontSize: 12 }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (p.owner === 'user') onEditPack(p.id);
+                  else onCopyPack(p.id);
+                }}
+              >
+                {p.owner === 'user' ? '改' : '复制改'}
+              </span>
               <Tag tone={p.status === 'ready' ? 'ok' : 'warn'}>
                 {p.status === 'ready' ? '已校准' : '试跑中'}
               </Tag>
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={onAddIndustry}
+          className="pa-card"
+          style={{
+            textAlign: 'left',
+            cursor: 'pointer',
+            borderStyle: 'dashed',
+            font: 'inherit',
+            color: 'var(--primary)',
+            fontWeight: 650,
+          }}
+        >
+          ＋ 添加行业
+          <div className="pa-note" style={{ fontWeight: 400 }}>
+            AI 先起草六条风险，你改完就能用
+          </div>
+        </button>
       </div>
+
+      {historyCount ? (
+        <Button variant="ghost" onClick={onHistory}>
+          我的单子（{historyCount}）
+        </Button>
+      ) : null}
 
       <Field label="你在哪个城市">
         <input className="pa-input" value={city} onChange={(e) => setCity(e.target.value)} />

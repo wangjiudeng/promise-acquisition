@@ -57,6 +57,16 @@ CREATE TABLE IF NOT EXISTS signals (
 );
 CREATE INDEX IF NOT EXISTS idx_signals_user ON signals(user_id, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS packs (
+  id         TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL,
+  name       TEXT NOT NULL,
+  payload    TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_packs_user ON packs(user_id, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS leads (
   id          TEXT PRIMARY KEY,
   user_id     TEXT NOT NULL,

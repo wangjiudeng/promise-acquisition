@@ -18,16 +18,40 @@ const PACKS: Record<string, IndustryPack> = {
 export interface PackSummary {
   id: string;
   name: string;
+  /** builtin 是随代码发布的；user 是用户自己建的，可改可删 */
+  owner: 'builtin' | 'user';
   version: string;
   status: 'ready' | 'draft';
   riskCount: number;
   surveyCount: number;
 }
 
+const BUILTIN_IDS = new Set(Object.keys(PACKS));
+
+export function isBuiltinPack(id: string): boolean {
+  return BUILTIN_IDS.has(id);
+}
+
+/**
+ * 运行期注册用户包。
+ *
+ * 单进程试用版：包按 id 全局可见（id 带随机后缀，撞不上），
+ * 归属只在"我的包"列表和增删改里校验。多租户时要换成按 user 隔离的仓库。
+ */
+export function registerPack(pack: IndustryPack): void {
+  PACKS[pack.id] = pack;
+}
+
+export function unregisterPack(id: string): void {
+  if (BUILTIN_IDS.has(id)) return;
+  delete PACKS[id];
+}
+
 export function listPacks(): PackSummary[] {
   return Object.values(PACKS).map((p) => ({
     id: p.id,
     name: p.name,
+    owner: isBuiltinPack(p.id) ? ('builtin' as const) : ('user' as const),
     version: p.version,
     status: p.status,
     riskCount: p.risks.length,

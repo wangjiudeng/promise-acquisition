@@ -53,12 +53,24 @@ export interface PackQuestion {
   required?: boolean;
 }
 
+export interface PackRisk {
+  id: string;
+  title: string;
+  say: string;
+  surface: string;
+  fear: string;
+  worst: string;
+  prior: { freq: number; impact: number };
+}
+
 export interface Pack {
   id: string;
   name: string;
   version?: string;
   status: 'ready' | 'draft';
+  owner?: 'builtin' | 'user';
   survey?: PackQuestion[];
+  risks?: PackRisk[];
   contentTypes?: ContentType[];
   surveyCount?: number;
   riskCount?: number;
@@ -284,6 +296,21 @@ export const api = {
   health: () => req<{ ok: boolean; users: number }>('/health'),
 
   packs: () => req<Pack[]>('/packs'),
+
+  pack: (id: string) => req<Pack>(`/packs/${id}`),
+
+  /** 让 AI 按行业名起草一套包，只返回草稿不落库 */
+  generatePack: (input: { industry: string; scene?: string }) =>
+    req<Pack>('/packs/generate', { method: 'POST', body: JSON.stringify(input) }),
+
+  createPack: (pack: Pack) => req<Pack>('/packs', { method: 'POST', body: JSON.stringify(pack) }),
+
+  updatePack: (id: string, patch: Partial<Pack>) =>
+    req<Pack>(`/packs/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+
+  removePack: (id: string) => req<{ ok: true }>(`/packs/${id}`, { method: 'DELETE' }),
+
+  copyPack: (id: string) => req<Pack>(`/packs/${id}/copy`, { method: 'POST' }),
 
   diagnoses: () => req<DiagnosisSummary[]>('/diagnosis'),
 

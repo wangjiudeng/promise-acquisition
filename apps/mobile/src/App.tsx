@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Login } from '@pa/ui';
 import { api, getUserId, restoreUser } from './api';
-import type { Diagnosis, Pack, PromiseCard, Risk, Script } from './api';
+import type { Diagnosis, DiagnosisSummary, Pack, PromiseCard, Risk, Script } from './api';
 import { Intake } from './screens/Intake';
 import { Survey } from './screens/Survey';
 import { Evidence as EvidenceScreen } from './screens/Evidence';
@@ -12,8 +12,24 @@ import { Scripts } from './screens/Scripts';
 import { Produce } from './screens/Produce';
 import { Leads } from './screens/Leads';
 import { Publish } from './screens/Publish';
+import { NewPack } from './screens/NewPack';
+import { History } from './screens/History';
+import { Batch } from './screens/Batch';
 
-type Stage = 'intake' | 'survey' | 'evidence' | 'risks' | 'promise' | 'gate' | 'scripts' | 'produce' | 'publish' | 'leads';
+type Stage =
+  | 'intake'
+  | 'newPack'
+  | 'history'
+  | 'survey'
+  | 'evidence'
+  | 'risks'
+  | 'promise'
+  | 'gate'
+  | 'scripts'
+  | 'batch'
+  | 'produce'
+  | 'publish'
+  | 'leads';
 
 export function App() {
   const [stage, setStage] = useState<Stage>('intake');
@@ -28,11 +44,15 @@ export function App() {
   const [script, setScript] = useState<Script | null>(null);
   const [risks, setRisks] = useState<Risk[]>([]);
   const [busy, setBusy] = useState(false);
+  const [editPackId, setEditPackId] = useState<string | undefined>(undefined);
+  const [history, setHistory] = useState<DiagnosisSummary[]>([]);
+  const [batchList, setBatchList] = useState<Script[]>([]);
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
     api.packs().then(setPacks).catch((e) => setErr(String(e.message ?? e)));
+    api.diagnoses().then(setHistory).catch(() => undefined);
   }, [user]);
 
   // 换屏回到顶部，否则新一屏会停在上一条的滚动位置
@@ -57,6 +77,41 @@ export function App() {
       const d = await api.createDiagnosis(input);
       setDiag(d);
       setStage('survey');
+    });
+
+  const savePack = (pack: Pack, start: boolean) =>
+    run(async () => {
+      const list = await api.packs();
+      setPacks(list);
+      if (!start) {
+        setStage('intake');
+        return;
+      }
+      const d = await api.createDiagnosis({
+        industryId: pack.id,
+        city: '合肥',
+        ticket: '15-25 万',
+        lead: '抖音',
+      });
+      setDiag(d);
+      setHistory(await api.diagnoses().catch(() => history));
+      setStage('survey');
+    });
+
+  const openDiagnosis = (id: string) =>
+    run(async () => {
+      const d = await api.diagnosis(id);
+      setDiag(d);
+      setScripts(d.scripts ?? []);
+      const p = d.promises?.[0] ?? null;
+      setPromise(p);
+      setRisk(p ? (d.risks.find((r) => r.id === p.riskId) ?? null) : null);
+      if ((d.scripts ?? []).length > 0) setStage('scripts');
+      else if (p) setStage('promise');
+      else if (Object.keys(d.answers ?? {}).length > 0) {
+        setRisks(await api.risks(d.id));
+        setStage('risks');
+      } else setStage('survey');
     });
 
   const submitSurvey = (answers: Record<string, string>) =>
@@ -112,6 +167,11 @@ export function App() {
       setStage('scripts');
     });
 
+  const startBatch = (list: Script[]) => {
+    setBatchList(list);
+    setStage('batch');
+  };
+
   const startProduce = (s: Script) => {
     setScript(s);
     setStage('produce');
@@ -152,7 +212,48 @@ export function App() {
 
   return (
     <div className="fade-in" key={stage}>
-      {stage === 'intake' && <Intake packs={packs} busy={busy} onSubmit={create} />}
+      {stage === 'intake' && (
+        <Intake
+          packs={packs}
+          busy={busy}
+          historyCount={history.length}
+          onSubmit={create}
+          onAddIndustry={() => {
+            setEditPackId(undefined);
+            setStage('newPack');
+          }}
+          onEditPack={(id) => {
+            setEditPackId(id);
+            setStage('newPack');
+          }}
+          onCopyPack={(id) =>
+            run(async () => {
+              const copy = await api.copyPack(id);
+              setPacks(await api.packs());
+              setEditPackId(copy.id);
+              setStage('newPack');
+            })
+          }
+          onHistory={() => setStage('history')}
+        />
+      )}
+
+      {stage === 'newPack' && (
+        <NewPack
+          packId={editPackId}
+          busy={busy}
+          onSave={savePack}
+          onBack={() => setStage('intake')}
+        />
+      )}
+
+      {stage === 'history' && (
+        <History
+          onOpen={openDiagnosis}
+          onRestart={() => setStage('intake')}
+          onBack={() => setStage('intake')}
+        />
+      )}
 
       {stage === 'survey' && diag && (
         <Survey diag={diag} busy={busy} onSubmit={submitSurvey} onBack={() => setStage('intake')} />
@@ -205,8 +306,20 @@ export function App() {
           scripts={scripts}
           busy={busy}
           onProduce={startProduce}
-          onBack={() => setStage('gate')}
+          onBatch={startBatch}
+          onBack={() => (promise ? setStage('gate') : setStage('intake'))}
           onRegenerate={generate}
+        />
+      )}
+
+      {stage === 'batch' && (
+        <Batch
+          scripts={batchList}
+          onBack={() => setStage('scripts')}
+          onPublish={(s) => {
+            setScript(s);
+            setStage('publish');
+          }}
         />
       )}
 

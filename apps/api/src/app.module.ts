@@ -7,8 +7,9 @@ import { MediaModule } from './media/media.module';
 import { DemoModule } from './demo/demo.module';
 import { LeadsModule } from './leads/leads.module';
 import { PublishModule } from './publish/publish.module';
+import { PacksModule } from './packs/packs.module';
 
 @Module({
-  imports: [CoreModule, AuthModule, DiagnosisModule, ContentModule, MediaModule, DemoModule, LeadsModule, PublishModule],
+  imports: [CoreModule, AuthModule, DiagnosisModule, ContentModule, MediaModule, DemoModule, LeadsModule, PublishModule, PacksModule],
 })
 export class AppModule {}
